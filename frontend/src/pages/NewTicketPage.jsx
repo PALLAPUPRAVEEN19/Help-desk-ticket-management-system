@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { createTicket } from '../services/ticketApi.js'
 import { PRIORITIES } from '../utils/ticketConstants.js'
 import { getErrorMessage } from '../utils/ticketUtils.js'
+import { useAuth } from '../context/useAuth.js'
 
 const initialForm = {
   title: '',
@@ -37,7 +38,11 @@ function validateForm(values) {
 }
 
 function NewTicketPage() {
-  const [form, setForm] = useState(initialForm)
+  const { user } = useAuth()
+  const [form, setForm] = useState(() => ({
+    ...initialForm,
+    raisedBy: user.name || user.email,
+  }))
   const [fieldErrors, setFieldErrors] = useState({})
   const [touched, setTouched] = useState({})
   const [attemptedSubmit, setAttemptedSubmit] = useState(false)
@@ -141,13 +146,10 @@ function NewTicketPage() {
               required
               name="raisedBy"
               value={form.raisedBy}
-              onChange={updateField}
-              onBlur={validateOnBlur}
-              aria-invalid={Boolean(fieldErrors.raisedBy)}
-              aria-describedby={fieldErrors.raisedBy ? 'raisedBy-error' : undefined}
-              placeholder="Your name or email"
+              readOnly
+              aria-describedby="raisedBy-help"
             />
-            {fieldError('raisedBy')}
+            <span className="field-hint" id="raisedBy-help">Set from your signed-in account.</span>
           </label>
           <label className="field">
             <span>Priority</span>

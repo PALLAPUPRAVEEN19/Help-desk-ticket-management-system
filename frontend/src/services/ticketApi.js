@@ -1,30 +1,31 @@
-import axios from 'axios'
-
-const ticketApi = axios.create({
-  baseURL: import.meta.env.VITE_API_URL || 'http://localhost:5000/api',
-  headers: {
-    'Content-Type': 'application/json',
-  },
-})
+import apiClient from './apiClient.js'
 
 export function getTickets({ status = '', priority = '' } = {}, config = {}) {
-  return ticketApi.get('/tickets', { ...config, params: { status, priority } })
+  return apiClient.get('/tickets', { ...config, params: { status, priority } })
 }
 
 export function createTicket(ticket) {
-  return ticketApi.post('/tickets', ticket)
+  return apiClient.post('/tickets', ticket)
 }
 
 export function getTicket(id, config = {}) {
-  return ticketApi.get(`/tickets/${encodeURIComponent(id)}`, config)
+  return apiClient.get(`/tickets/${encodeURIComponent(id)}`, config)
 }
 
 export function updateTicketStatus(id, status) {
-  return ticketApi.patch(`/tickets/${encodeURIComponent(id)}/status`, { status })
+  return apiClient.patch(`/tickets/${encodeURIComponent(id)}/status`, { status })
+}
+
+export function updateTicketPriority(id, priority) {
+  return apiClient.patch(`/tickets/${encodeURIComponent(id)}/priority`, { priority })
+}
+
+export function assignTicket(id, assigneeId) {
+  return apiClient.patch(`/tickets/${encodeURIComponent(id)}/assign`, { assigneeId })
 }
 
 export function addTicketComment(id, comment) {
-  return ticketApi.post(`/tickets/${encodeURIComponent(id)}/comments`, comment)
+  return apiClient.post(`/tickets/${encodeURIComponent(id)}/comments`, comment)
 }
 
-export default ticketApi
+export default apiClient

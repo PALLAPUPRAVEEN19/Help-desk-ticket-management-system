@@ -2,8 +2,10 @@ import { useCallback, useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import PriorityBadge from '../components/PriorityBadge.jsx'
 import StatusBadge from '../components/StatusBadge.jsx'
-import { addTicketComment, getTicket, updateTicketStatus } from '../services/ticketApi.js'
-import { STATUSES } from '../utils/ticketConstants.js'
+import { useAuth } from '../context/useAuth.js'
+import { addTicketComment, assignTicket, getTicket, updateTicketPriority, updateTicketStatus } from '../services/ticketApi.js'
+import { getUsers } from '../services/userApi.js'
+import { PRIORITIES, STATUSES } from '../utils/ticketConstants.js'
 import { formatDate, getErrorMessage, getTicketRecord } from '../utils/ticketUtils.js'
 
 function isNotFoundError(error) {
@@ -17,13 +19,21 @@ async function requestTicketDetails(id, signal) {
 
 function TicketDetailsPage() {
   const { id } = useParams()
+  const { user } = useAuth()
+  const canManage = ['SUPPORT_STAFF', 'ADMIN'].includes(user.role)
+  const isAdmin = user.role === 'ADMIN'
   const [ticket, setTicket] = useState(null)
   const [loadedId, setLoadedId] = useState(null)
   const [newStatus, setNewStatus] = useState('Open')
-  const [comment, setComment] = useState({ author: '', text: '' })
+  const [newPriority, setNewPriority] = useState('Medium')
+  const [comment, setComment] = useState({ text: '' })
   const [commentErrors, setCommentErrors] = useState({})
+  const [supportStaff, setSupportStaff] = useState([])
+  const [assigneeId, setAssigneeId] = useState('')
   const [loading, setLoading] = useState(true)
   const [updatingStatus, setUpdatingStatus] = useState(false)
+  const [updatingPriority, setUpdatingPriority] = useState(false)
+  const [assigning, setAssigning] = useState(false)
   const [submittingComment, setSubmittingComment] = useState(false)
   const [notFound, setNotFound] = useState(false)
   const [error, setError] = useState('')
@@ -35,6 +45,8 @@ function TicketDetailsPage() {
       const loadedTicket = await requestTicketDetails(id, signal)
       setTicket(loadedTicket)
       setNewStatus(loadedTicket.status || 'Open')
+      setNewPriority(loadedTicket.priority || 'Medium')
+      setAssigneeId(loadedTicket.assignedTo ? String(loadedTicket.assignedTo) : '')
       setNotFound(false)
     } catch (requestError) {
       if (requestError.name !== 'CanceledError') {
@@ -54,6 +66,8 @@ function TicketDetailsPage() {
         const loadedTicket = await requestTicketDetails(id, controller.signal)
         setTicket(loadedTicket)
         setNewStatus(loadedTicket.status || 'Open')
+        setNewPriority(loadedTicket.priority || 'Medium')
+        setAssigneeId(loadedTicket.assignedTo ? String(loadedTicket.assignedTo) : '')
         setLoadedId(id)
         setNotFound(false)
         setError('')
@@ -72,6 +86,17 @@ function TicketDetailsPage() {
     fetchTicket()
     return () => controller.abort()
   }, [id])
+
+  useEffect(() => {
+    if (!isAdmin) return undefined
+    const controller = new AbortController()
+    getUsers({ signal: controller.signal })
+      .then((response) => setSupportStaff(response.data.filter((item) => item.role === 'SUPPORT_STAFF')))
+      .catch((requestError) => {
+        if (requestError.name !== 'CanceledError') setError(getErrorMessage(requestError))
+      })
+    return () => controller.abort()
+  }, [isAdmin])
 
   async function submitStatus(event) {
     event.preventDefault()
@@ -92,25 +117,15 @@ function TicketDetailsPage() {
 
   async function submitComment(event) {
     event.preventDefault()
-    const trimmedComment = {
-      author: comment.author.trim(),
-      text: comment.text.trim(),
-    }
-    const validationErrors = {
-      author: trimmedComment.author ? '' : 'Author is required.',
-      text: trimmedComment.text ? '' : 'Comment text is required.',
-    }
+    const trimmedText = comment.text.trim()
+    const validationErrors = { text: trimmedText ? '' : 'Comment text is required.' }
     setCommentErrors(validationErrors)
     if (Object.values(validationErrors).some(Boolean)) return
 
     setSubmittingComment(true)
     setError('')
     try {
-      await addTicketComment(id, trimmedComment)
-      setTicket((current) => current ? {
-        ...current,
-        comments: [...(Array.isArray(current.comments) ? current.comments : []), trimmedComment],
-      } : current)
+      await addTicketComment(id, { author: user.name, text: trimmedText })
       setComment((current) => ({ ...current, text: '' }))
       setCommentErrors({})
       await loadTicket(undefined, false)
@@ -120,6 +135,37 @@ function TicketDetailsPage() {
       setError(isNotFoundError(requestError) ? 'Ticket not found.' : getErrorMessage(requestError))
     } finally {
       setSubmittingComment(false)
+    }
+  }
+
+  async function submitPriority(event) {
+    event.preventDefault()
+    setUpdatingPriority(true)
+    setError('')
+    try {
+      await updateTicketPriority(id, newPriority)
+      setTicket((current) => current ? { ...current, priority: newPriority } : current)
+      await loadTicket(undefined, false)
+    } catch (requestError) {
+      setError(getErrorMessage(requestError))
+    } finally {
+      setUpdatingPriority(false)
+    }
+  }
+
+  async function changeAssignee(event) {
+    const nextAssigneeId = event.target.value
+    setAssigneeId(nextAssigneeId)
+    setAssigning(true)
+    setError('')
+    try {
+      await assignTicket(id, nextAssigneeId || null)
+      await loadTicket(undefined, false)
+    } catch (requestError) {
+      setError(getErrorMessage(requestError))
+      setAssigneeId(ticket.assignedTo ? String(ticket.assignedTo) : '')
+    } finally {
+      setAssigning(false)
     }
   }
 
@@ -164,6 +210,7 @@ function TicketDetailsPage() {
           <p className="page-description">
             Raised by {ticket.raisedBy || 'Unknown'} · {formatDate(ticket.createdAt || ticket.created_at)}
           </p>
+          {ticket.assignedTo && <p className="ticket-assignment">Assigned to {supportStaff.find((item) => item._id === String(ticket.assignedTo))?.name || 'Support staff'}</p>}
         </div>
         <div className="detail-badges">
           <PriorityBadge priority={ticket.priority} />
@@ -209,22 +256,7 @@ function TicketDetailsPage() {
 
             <form className="panel comment-form" onSubmit={submitComment} noValidate>
               <h3>Add a comment</h3>
-              <label className="field">
-                <span>Your name</span>
-                <input
-                  required
-                  name="author"
-                  value={comment.author}
-                  onChange={(event) => {
-                    setComment((current) => ({ ...current, author: event.target.value }))
-                    if (commentErrors.author) setCommentErrors((current) => ({ ...current, author: '' }))
-                  }}
-                  aria-invalid={Boolean(commentErrors.author)}
-                  aria-describedby={commentErrors.author ? 'comment-author-error' : undefined}
-                  placeholder="Name"
-                />
-                {commentErrors.author && <span className="field-error" id="comment-author-error">{commentErrors.author}</span>}
-              </label>
+              <p className="field-hint">Commenting as {user.name}</p>
               <label className="field">
                 <span>Comment</span>
                 <textarea
@@ -234,7 +266,7 @@ function TicketDetailsPage() {
                   value={comment.text}
                   onChange={(event) => {
                     setComment((current) => ({ ...current, text: event.target.value }))
-                    if (commentErrors.text) setCommentErrors((current) => ({ ...current, text: '' }))
+                    if (commentErrors.text) setCommentErrors({ text: '' })
                   }}
                   aria-invalid={Boolean(commentErrors.text)}
                   aria-describedby={commentErrors.text ? 'comment-text-error' : undefined}
@@ -252,18 +284,47 @@ function TicketDetailsPage() {
         </div>
 
         <aside className="detail-sidebar">
-          <form className="panel status-panel" onSubmit={submitStatus}>
-            <p className="eyebrow">TICKET STATUS</p>
-            <label className="field">
-              <span>Update status</span>
-              <select value={newStatus} onChange={(event) => setNewStatus(event.target.value)}>
-                {STATUSES.map((status) => <option key={status} value={status}>{status}</option>)}
-              </select>
-            </label>
-            <button className="button button-secondary full-width" type="submit" disabled={updatingStatus || newStatus === ticket.status}>
-              {updatingStatus ? 'Saving…' : 'Save status'}
-            </button>
-          </form>
+          {canManage && (
+            <>
+              <form className="panel status-panel" onSubmit={submitStatus}>
+                <p className="eyebrow">TICKET STATUS</p>
+                <label className="field">
+                  <span>Update status</span>
+                  <select value={newStatus} onChange={(event) => setNewStatus(event.target.value)}>
+                    {STATUSES.map((status) => <option key={status} value={status}>{status}</option>)}
+                  </select>
+                </label>
+                <button className="button button-secondary full-width" type="submit" disabled={updatingStatus || newStatus === ticket.status}>
+                  {updatingStatus ? 'Saving…' : 'Save status'}
+                </button>
+              </form>
+              <form className="panel status-panel" onSubmit={submitPriority}>
+                <p className="eyebrow">TICKET PRIORITY</p>
+                <label className="field">
+                  <span>Update priority</span>
+                  <select value={newPriority} onChange={(event) => setNewPriority(event.target.value)}>
+                    {PRIORITIES.map((priority) => <option key={priority} value={priority}>{priority}</option>)}
+                  </select>
+                </label>
+                <button className="button button-secondary full-width" type="submit" disabled={updatingPriority || newPriority === ticket.priority}>
+                  {updatingPriority ? 'Saving…' : 'Save priority'}
+                </button>
+              </form>
+            </>
+          )}
+          {isAdmin && (
+            <div className="panel status-panel">
+              <p className="eyebrow">ASSIGNMENT</p>
+              <label className="field">
+                <span>Support staff</span>
+                <select value={assigneeId} onChange={changeAssignee} disabled={assigning}>
+                  <option value="">Unassigned</option>
+                  {supportStaff.map((staff) => <option key={staff._id} value={staff._id}>{staff.name}</option>)}
+                </select>
+              </label>
+              {assigning && <span className="saving-label">Saving assignment…</span>}
+            </div>
+          )}
           <div className="sidebar-note">
             <span className="note-icon" aria-hidden="true">i</span>
             <p>Keep the requester updated by adding a note to the conversation.</p>

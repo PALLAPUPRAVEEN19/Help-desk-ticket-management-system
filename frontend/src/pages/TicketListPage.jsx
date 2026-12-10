@@ -5,8 +5,10 @@ import StatusBadge from '../components/StatusBadge.jsx'
 import { getTickets } from '../services/ticketApi.js'
 import { PRIORITIES, STATUSES } from '../utils/ticketConstants.js'
 import { formatDate, getErrorMessage, getTicketId, getTicketList } from '../utils/ticketUtils.js'
+import { useAuth } from '../context/useAuth.js'
 
 function TicketListPage() {
+  const { user } = useAuth()
   const [filters, setFilters] = useState({ status: '', priority: '' })
   const [tickets, setTickets] = useState([])
   const [loading, setLoading] = useState(true)
@@ -49,12 +51,20 @@ function TicketListPage() {
       <div className="page-heading">
         <div>
           <p className="eyebrow">SUPPORT CENTER</p>
-          <h1>Tickets</h1>
-          <p className="page-description">Track requests and keep every conversation moving.</p>
+          <h1>{user.role === 'EMPLOYEE' ? 'My tickets' : user.role === 'SUPPORT_STAFF' ? 'Assigned tickets' : 'All tickets'}</h1>
+          <p className="page-description">
+            {user.role === 'EMPLOYEE'
+              ? 'Track your requests and keep every conversation moving.'
+              : user.role === 'SUPPORT_STAFF'
+                ? 'Review and manage tickets assigned to you.'
+                : 'Monitor tickets across the helpdesk.'}
+          </p>
         </div>
-        <Link className="button button-primary heading-action" to="/tickets/new">
-          <span aria-hidden="true">+</span> Create ticket
-        </Link>
+        {user.role === 'EMPLOYEE' && (
+          <Link className="button button-primary heading-action" to="/tickets/new">
+            <span aria-hidden="true">+</span> Create ticket
+          </Link>
+        )}
       </div>
 
       <div className="list-toolbar">
@@ -101,7 +111,7 @@ function TicketListPage() {
           <span className="empty-icon" aria-hidden="true">✓</span>
           <h2>No tickets found</h2>
           <p>There are no tickets matching these filters. Create one to get started.</p>
-          <Link className="button button-secondary" to="/tickets/new">Create a ticket</Link>
+          {user.role === 'EMPLOYEE' && <Link className="button button-secondary" to="/tickets/new">Create a ticket</Link>}
         </div>
       ) : (
         <div className="ticket-list">
