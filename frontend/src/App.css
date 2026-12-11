@@ -419,6 +419,31 @@
   background: #fcebea;
 }
 
+.sla-on-track {
+  color: #2874bd;
+  background: #eaf3fc;
+}
+
+.sla-overdue {
+  color: #bd4d4d;
+  background: #fcebea;
+}
+
+.sla-completed {
+  color: #28805b;
+  background: #e8f6ef;
+}
+
+.sla-none {
+  color: #6c7480;
+  background: #edf0f3;
+}
+
+.sla-pending {
+  color: #a26b12;
+  background: #fff4dc;
+}
+
 .ticket-date {
   min-width: 124px;
   color: #98a2ae;

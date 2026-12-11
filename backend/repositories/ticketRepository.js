@@ -20,10 +20,26 @@ function updateStatus(id, status, accessFilter) {
   )
 }
 
-function updatePriority(id, priority, accessFilter) {
+function updatePriority(id, priority, slaDeadline, accessFilter) {
   return Ticket.findOneAndUpdate(
     { _id: id, ...accessFilter },
-    { $set: { priority } },
+    { $set: { priority, slaDeadline } },
+    { new: true, runValidators: true },
+  )
+}
+
+function verifyPriority(id, { priority, slaDeadline, priorityVerifiedBy, priorityVerifiedAt }) {
+  return Ticket.findByIdAndUpdate(
+    id,
+    {
+      $set: {
+        priority,
+        slaDeadline,
+        priorityVerified: true,
+        priorityVerifiedBy,
+        priorityVerifiedAt,
+      },
+    },
     { new: true, runValidators: true },
   )
 }
@@ -52,4 +68,5 @@ module.exports = {
   findById,
   updatePriority,
   updateStatus,
+  verifyPriority,
 }

@@ -4,6 +4,7 @@ const { priorities, statuses } = require('../config/ticketEnums')
 const { ADMIN, EMPLOYEE, SUPPORT_STAFF } = require('../config/roles')
 const userRepository = require('../repositories/userRepository')
 const { canAccessTicket, getTicketAccessFilter } = require('./ticketAccess')
+const { calculateSlaDeadline, formatTicketWithSla } = require('./slaService')
 const HttpError = require('../middleware/HttpError')
 
 function requireRecord(value, label) {
@@ -27,14 +28,18 @@ function validateFilter(value, allowed, label) {
 async function listTickets(query, user) {
   const status = query.status || ''
   const priority = query.priority || ''
+  const priorityVerified = query.priorityVerified
   validateFilter(status, statuses, 'Status')
   validateFilter(priority, priorities, 'Priority')
 
   const filters = {}
   if (status) filters.status = status
   if (priority) filters.priority = priority
+  if (priorityVerified === 'true') filters.priorityVerified = true
+  if (priorityVerified === 'false') filters.priorityVerified = false
   Object.assign(filters, getTicketAccessFilter(user))
-  return ticketRepository.findAll(filters)
+  const tickets = await ticketRepository.findAll(filters)
+  return tickets.map((ticket) => formatTicketWithSla(ticket))
 }
 
 async function createTicket(body, user) {
@@ -46,13 +51,24 @@ async function createTicket(body, user) {
     }
   }
 
-  return ticketRepository.create({
+  const requestedPriority = body.priority === undefined ? 'Medium' : body.priority
+  if (!priorities.includes(requestedPriority)) {
+    throw new HttpError(400, 'Priority must be Low, Medium, or High.')
+  }
+
+  const ticket = await ticketRepository.create({
     title: body.title,
     description: body.description,
     raisedBy: user.name,
-    priority: body.priority,
+    requestedPriority,
+    priority: requestedPriority,
+    priorityVerified: false,
+    priorityVerifiedBy: null,
+    priorityVerifiedAt: null,
     createdBy: user._id,
+    slaDeadline: null,
   })
+  return formatTicketWithSla(ticket)
 }
 
 async function getTicket(id, user) {
@@ -60,7 +76,7 @@ async function getTicket(id, user) {
   const ticket = await ticketRepository.findById(id)
   if (!ticket) throw new HttpError(404, 'Ticket not found.')
   if (!canAccessTicket(user, ticket)) throw new HttpError(404, 'Ticket not found.')
-  return ticket
+  return formatTicketWithSla(ticket)
 }
 
 async function changeTicketStatus(id, body, user) {
@@ -75,12 +91,12 @@ async function changeTicketStatus(id, body, user) {
 
   const ticket = await ticketRepository.updateStatus(id, body.status, getTicketAccessFilter(user))
   if (!ticket) throw new HttpError(404, 'Ticket not found or inaccessible.')
-  return ticket
+  return formatTicketWithSla(ticket)
 }
 
-async function changeTicketPriority(id, body, user) {
-  if (![SUPPORT_STAFF, ADMIN].includes(user.role)) {
-    throw new HttpError(403, 'Only support staff and admins can update ticket priority.')
+async function verifyTicketPriority(id, body, user) {
+  if (user.role !== ADMIN) {
+    throw new HttpError(403, 'Only admins can verify ticket priority.')
   }
   validateId(id)
   requireRecord(body, 'Request body')
@@ -88,9 +104,37 @@ async function changeTicketPriority(id, body, user) {
     throw new HttpError(400, 'Priority must be Low, Medium, or High.')
   }
 
-  const ticket = await ticketRepository.updatePriority(id, body.priority, getTicketAccessFilter(user))
+  const slaDeadline = calculateSlaDeadline(body.priority)
+  const ticket = await ticketRepository.verifyPriority(id, {
+    priority: body.priority,
+    slaDeadline,
+    priorityVerifiedBy: user._id,
+    priorityVerifiedAt: new Date(),
+  })
+  if (!ticket) throw new HttpError(404, 'Ticket not found.')
+  return formatTicketWithSla(ticket)
+}
+
+async function changeTicketPriority(id, body, user) {
+  if (user.role !== ADMIN) {
+    throw new HttpError(403, 'Only admins can update ticket priority.')
+  }
+  validateId(id)
+  requireRecord(body, 'Request body')
+  if (!priorities.includes(body.priority)) {
+    throw new HttpError(400, 'Priority must be Low, Medium, or High.')
+  }
+
+  const existing = await ticketRepository.findById(id)
+  if (!existing) throw new HttpError(404, 'Ticket not found.')
+  if (!existing.priorityVerified) {
+    throw new HttpError(400, 'Ticket priority must be verified before updating.')
+  }
+
+  const slaDeadline = calculateSlaDeadline(body.priority)
+  const ticket = await ticketRepository.updatePriority(id, body.priority, slaDeadline, getTicketAccessFilter(user))
   if (!ticket) throw new HttpError(404, 'Ticket not found or inaccessible.')
-  return ticket
+  return formatTicketWithSla(ticket)
 }
 
 async function createTicketComment(id, body, user) {
@@ -105,7 +149,7 @@ async function createTicketComment(id, body, user) {
     text: body.text,
   }, getTicketAccessFilter(user))
   if (!ticket) throw new HttpError(404, 'Ticket not found or inaccessible.')
-  return ticket
+  return formatTicketWithSla(ticket)
 }
 
 async function assignTicket(id, body, user) {
@@ -126,7 +170,7 @@ async function assignTicket(id, body, user) {
 
   const ticket = await ticketRepository.assign(id, assignedTo)
   if (!ticket) throw new HttpError(404, 'Ticket not found.')
-  return ticket
+  return formatTicketWithSla(ticket)
 }
 
 module.exports = {
@@ -137,4 +181,5 @@ module.exports = {
   createTicketComment,
   getTicket,
   listTickets,
+  verifyTicketPriority,
 }

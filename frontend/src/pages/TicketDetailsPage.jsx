@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import PriorityBadge from '../components/PriorityBadge.jsx'
+import SlaBadge from '../components/SlaBadge.jsx'
 import StatusBadge from '../components/StatusBadge.jsx'
 import { useAuth } from '../context/useAuth.js'
-import { addTicketComment, assignTicket, getTicket, updateTicketPriority, updateTicketStatus } from '../services/ticketApi.js'
+import { addTicketComment, assignTicket, getTicket, updateTicketPriority, updateTicketStatus, verifyTicketPriority } from '../services/ticketApi.js'
 import { getUsers } from '../services/userApi.js'
 import { PRIORITIES, STATUSES } from '../utils/ticketConstants.js'
 import { formatDate, getErrorMessage, getTicketRecord } from '../utils/ticketUtils.js'
@@ -33,6 +34,7 @@ function TicketDetailsPage() {
   const [loading, setLoading] = useState(true)
   const [updatingStatus, setUpdatingStatus] = useState(false)
   const [updatingPriority, setUpdatingPriority] = useState(false)
+  const [verifyingPriority, setVerifyingPriority] = useState(false)
   const [assigning, setAssigning] = useState(false)
   const [submittingComment, setSubmittingComment] = useState(false)
   const [notFound, setNotFound] = useState(false)
@@ -45,7 +47,7 @@ function TicketDetailsPage() {
       const loadedTicket = await requestTicketDetails(id, signal)
       setTicket(loadedTicket)
       setNewStatus(loadedTicket.status || 'Open')
-      setNewPriority(loadedTicket.priority || 'Medium')
+      setNewPriority((loadedTicket.priorityVerified ? loadedTicket.priority : loadedTicket.requestedPriority || loadedTicket.priority) || 'Medium')
       setAssigneeId(loadedTicket.assignedTo ? String(loadedTicket.assignedTo) : '')
       setNotFound(false)
     } catch (requestError) {
@@ -66,7 +68,7 @@ function TicketDetailsPage() {
         const loadedTicket = await requestTicketDetails(id, controller.signal)
         setTicket(loadedTicket)
         setNewStatus(loadedTicket.status || 'Open')
-        setNewPriority(loadedTicket.priority || 'Medium')
+        setNewPriority((loadedTicket.priorityVerified ? loadedTicket.priority : loadedTicket.requestedPriority || loadedTicket.priority) || 'Medium')
         setAssigneeId(loadedTicket.assignedTo ? String(loadedTicket.assignedTo) : '')
         setLoadedId(id)
         setNotFound(false)
@@ -153,6 +155,20 @@ function TicketDetailsPage() {
     }
   }
 
+  async function submitVerifyPriority(event) {
+    event.preventDefault()
+    setVerifyingPriority(true)
+    setError('')
+    try {
+      await verifyTicketPriority(id, newPriority)
+      await loadTicket(undefined, false)
+    } catch (requestError) {
+      setError(getErrorMessage(requestError))
+    } finally {
+      setVerifyingPriority(false)
+    }
+  }
+
   async function changeAssignee(event) {
     const nextAssigneeId = event.target.value
     setAssigneeId(nextAssigneeId)
@@ -210,11 +226,28 @@ function TicketDetailsPage() {
           <p className="page-description">
             Raised by {ticket.raisedBy || 'Unknown'} · {formatDate(ticket.createdAt || ticket.created_at)}
           </p>
+          <p className="ticket-assignment">
+            Requested priority: {ticket.requestedPriority || ticket.priority || 'Medium'} ·{' '}
+            {ticket.priorityVerified
+              ? `Approved priority: ${ticket.priority} (Verified)`
+              : ticket.requestedPriority
+                ? 'Priority Pending Verification'
+                : 'Legacy ticket'}
+          </p>
+          <p className="ticket-assignment">
+            SLA deadline:{' '}
+            {ticket.priorityVerified === false && ticket.requestedPriority
+              ? 'Pending Admin Verification'
+              : ticket.slaDeadline
+                ? formatDate(ticket.slaDeadline)
+                : 'Not set'}
+          </p>
           {ticket.assignedTo && <p className="ticket-assignment">Assigned to {supportStaff.find((item) => item._id === String(ticket.assignedTo))?.name || 'Support staff'}</p>}
         </div>
         <div className="detail-badges">
           <PriorityBadge priority={ticket.priority} />
           <StatusBadge status={ticket.status} />
+          <SlaBadge ticket={ticket} />
         </div>
       </div>
 
@@ -285,32 +318,49 @@ function TicketDetailsPage() {
 
         <aside className="detail-sidebar">
           {canManage && (
-            <>
-              <form className="panel status-panel" onSubmit={submitStatus}>
-                <p className="eyebrow">TICKET STATUS</p>
-                <label className="field">
-                  <span>Update status</span>
-                  <select value={newStatus} onChange={(event) => setNewStatus(event.target.value)}>
-                    {STATUSES.map((status) => <option key={status} value={status}>{status}</option>)}
-                  </select>
-                </label>
-                <button className="button button-secondary full-width" type="submit" disabled={updatingStatus || newStatus === ticket.status}>
-                  {updatingStatus ? 'Saving…' : 'Save status'}
-                </button>
-              </form>
-              <form className="panel status-panel" onSubmit={submitPriority}>
-                <p className="eyebrow">TICKET PRIORITY</p>
-                <label className="field">
-                  <span>Update priority</span>
-                  <select value={newPriority} onChange={(event) => setNewPriority(event.target.value)}>
-                    {PRIORITIES.map((priority) => <option key={priority} value={priority}>{priority}</option>)}
-                  </select>
-                </label>
-                <button className="button button-secondary full-width" type="submit" disabled={updatingPriority || newPriority === ticket.priority}>
-                  {updatingPriority ? 'Saving…' : 'Save priority'}
-                </button>
-              </form>
-            </>
+            <form className="panel status-panel" onSubmit={submitStatus}>
+              <p className="eyebrow">TICKET STATUS</p>
+              <label className="field">
+                <span>Update status</span>
+                <select value={newStatus} onChange={(event) => setNewStatus(event.target.value)}>
+                  {STATUSES.map((status) => <option key={status} value={status}>{status}</option>)}
+                </select>
+              </label>
+              <button className="button button-secondary full-width" type="submit" disabled={updatingStatus || newStatus === ticket.status}>
+                {updatingStatus ? 'Saving…' : 'Save status'}
+              </button>
+            </form>
+          )}
+          {isAdmin && !ticket.priorityVerified && (
+            <form className="panel status-panel" onSubmit={submitVerifyPriority}>
+              <p className="eyebrow">PRIORITY VERIFICATION</p>
+              <p className="field-hint">
+                Employee requested: <strong>{ticket.requestedPriority || ticket.priority || 'Medium'}</strong>
+              </p>
+              <label className="field">
+                <span>Approved priority</span>
+                <select value={newPriority} onChange={(event) => setNewPriority(event.target.value)}>
+                  {PRIORITIES.map((priority) => <option key={priority} value={priority}>{priority}</option>)}
+                </select>
+              </label>
+              <button className="button button-primary full-width" type="submit" disabled={verifyingPriority}>
+                {verifyingPriority ? 'Verifying…' : 'Approve priority & activate SLA'}
+              </button>
+            </form>
+          )}
+          {isAdmin && ticket.priorityVerified && (
+            <form className="panel status-panel" onSubmit={submitPriority}>
+              <p className="eyebrow">TICKET PRIORITY</p>
+              <label className="field">
+                <span>Update priority</span>
+                <select value={newPriority} onChange={(event) => setNewPriority(event.target.value)}>
+                  {PRIORITIES.map((priority) => <option key={priority} value={priority}>{priority}</option>)}
+                </select>
+              </label>
+              <button className="button button-secondary full-width" type="submit" disabled={updatingPriority || newPriority === ticket.priority}>
+                {updatingPriority ? 'Saving…' : 'Save priority'}
+              </button>
+            </form>
           )}
           {isAdmin && (
             <div className="panel status-panel">

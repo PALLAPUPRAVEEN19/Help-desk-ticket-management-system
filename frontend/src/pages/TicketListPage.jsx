@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import PriorityBadge from '../components/PriorityBadge.jsx'
+import SlaBadge from '../components/SlaBadge.jsx'
 import StatusBadge from '../components/StatusBadge.jsx'
 import { getTickets } from '../services/ticketApi.js'
 import { PRIORITIES, STATUSES } from '../utils/ticketConstants.js'
@@ -9,7 +10,8 @@ import { useAuth } from '../context/useAuth.js'
 
 function TicketListPage() {
   const { user } = useAuth()
-  const [filters, setFilters] = useState({ status: '', priority: '' })
+  const isAdmin = user.role === 'ADMIN'
+  const [filters, setFilters] = useState({ status: '', priority: '', priorityVerified: '' })
   const [tickets, setTickets] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -41,10 +43,10 @@ function TicketListPage() {
   }
 
   function clearFilters() {
-    setFilters({ status: '', priority: '' })
+    setFilters({ status: '', priority: '', priorityVerified: '' })
   }
 
-  const filtersActive = Boolean(filters.status || filters.priority)
+  const filtersActive = Boolean(filters.status || filters.priority || filters.priorityVerified)
 
   return (
     <section className="page-section">
@@ -87,6 +89,16 @@ function TicketListPage() {
               {PRIORITIES.map((priority) => <option key={priority} value={priority}>{priority} priority</option>)}
             </select>
           </label>
+          {isAdmin && (
+            <label>
+              <span className="sr-only">Filter by priority verification</span>
+              <select name="priorityVerified" value={filters.priorityVerified} onChange={updateFilter}>
+                <option value="">All verification states</option>
+                <option value="false">Pending verification</option>
+                <option value="true">Verified</option>
+              </select>
+            </label>
+          )}
           <button
             className="button button-quiet clear-filters"
             type="button"
@@ -124,11 +136,19 @@ function TicketListPage() {
                   <span className="ticket-id">#{String(id).slice(-6)}</span>
                   <h2>{ticket.title || 'Untitled ticket'}</h2>
                   <p>{ticket.description || 'No description provided.'}</p>
-                  <p className="ticket-requester">Raised by {ticket.raisedBy || 'Unknown'}</p>
+                  <p className="ticket-requester">
+                    Raised by {ticket.raisedBy || 'Unknown'}
+                    {ticket.priorityVerified === false && ticket.requestedPriority
+                      ? ` · Requested: ${ticket.requestedPriority} · SLA Deadline: Pending Admin Verification`
+                      : ticket.priorityVerified
+                        ? ` · Approved: ${ticket.priority}${ticket.slaDeadline ? ` · SLA: ${formatDate(ticket.slaDeadline)}` : ''}`
+                        : ''}
+                  </p>
                 </div>
                 <div className="ticket-meta">
                   <PriorityBadge priority={ticket.priority} />
                   <StatusBadge status={ticket.status} />
+                  <SlaBadge ticket={ticket} />
                   <span className="ticket-date">{formatDate(ticket.createdAt || ticket.created_at)}</span>
                 </div>
               </>

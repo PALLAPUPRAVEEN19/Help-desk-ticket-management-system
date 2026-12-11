@@ -30,6 +30,11 @@ async function updateTicketPriority(req, res) {
   res.json(ticket)
 }
 
+async function verifyTicketPriority(req, res) {
+  const ticket = await ticketService.verifyTicketPriority(req.params.id, req.body, req.user)
+  res.json(ticket)
+}
+
 async function assignTicket(req, res) {
   const ticket = await ticketService.assignTicket(req.params.id, req.body, req.user)
   res.json(ticket)
@@ -43,4 +48,5 @@ module.exports = {
   listTickets,
   updateTicketPriority,
   updateTicketStatus,
+  verifyTicketPriority,
 }

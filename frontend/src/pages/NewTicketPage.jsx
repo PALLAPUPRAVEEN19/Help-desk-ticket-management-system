@@ -152,7 +152,7 @@ function NewTicketPage() {
             <span className="field-hint" id="raisedBy-help">Set from your signed-in account.</span>
           </label>
           <label className="field">
-            <span>Priority</span>
+            <span>Requested priority</span>
             <select
               required
               name="priority"
@@ -160,10 +160,11 @@ function NewTicketPage() {
               onChange={updateField}
               onBlur={validateOnBlur}
               aria-invalid={Boolean(fieldErrors.priority)}
-              aria-describedby={fieldErrors.priority ? 'priority-error' : undefined}
+              aria-describedby={fieldErrors.priority ? 'priority-error' : 'priority-help'}
             >
               {PRIORITIES.map((priority) => <option key={priority} value={priority}>{priority}</option>)}
             </select>
+            <span className="field-hint" id="priority-help">An admin will verify priority before SLA starts.</span>
             {fieldError('priority')}
           </label>
         </div>

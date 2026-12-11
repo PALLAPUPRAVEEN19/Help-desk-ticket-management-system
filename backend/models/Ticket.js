@@ -76,6 +76,31 @@ const ticketSchema = new mongoose.Schema(
       ref: 'User',
       default: null,
     },
+    slaDeadline: {
+      type: Date,
+      default: null,
+    },
+    requestedPriority: {
+      type: String,
+      enum: {
+        values: priorities,
+        message: 'Requested priority must be Low, Medium, or High.',
+      },
+      default: null,
+    },
+    priorityVerified: {
+      type: Boolean,
+      default: false,
+    },
+    priorityVerifiedBy: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'User',
+      default: null,
+    },
+    priorityVerifiedAt: {
+      type: Date,
+      default: null,
+    },
   },
   { timestamps: true },
 )

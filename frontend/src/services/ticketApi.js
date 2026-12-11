@@ -1,7 +1,9 @@
 import apiClient from './apiClient.js'
 
-export function getTickets({ status = '', priority = '' } = {}, config = {}) {
-  return apiClient.get('/tickets', { ...config, params: { status, priority } })
+export function getTickets({ status = '', priority = '', priorityVerified = '' } = {}, config = {}) {
+  const params = { status, priority }
+  if (priorityVerified !== '') params.priorityVerified = priorityVerified
+  return apiClient.get('/tickets', { ...config, params })
 }
 
 export function createTicket(ticket) {
@@ -18,6 +20,10 @@ export function updateTicketStatus(id, status) {
 
 export function updateTicketPriority(id, priority) {
   return apiClient.patch(`/tickets/${encodeURIComponent(id)}/priority`, { priority })
+}
+
+export function verifyTicketPriority(id, priority) {
+  return apiClient.patch(`/tickets/${encodeURIComponent(id)}/verify-priority`, { priority })
 }
 
 export function assignTicket(id, assigneeId) {
