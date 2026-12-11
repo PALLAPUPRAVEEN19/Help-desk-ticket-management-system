@@ -1,0 +1,6 @@
+module.exports = {
+  ADMIN: 'ADMIN',
+  EMPLOYEE: 'EMPLOYEE',
+  SUPPORT_STAFF: 'SUPPORT_STAFF',
+  all: ['EMPLOYEE', 'SUPPORT_STAFF', 'ADMIN'],
+}
