@@ -222,22 +222,29 @@ Live MongoDB and full browser-based end-to-end verification should be performed 
 
 ## Screenshots and Demonstration
 
-Add screenshots of the following workflows:
 
-1. Login and registration.
-![alt text](image.png)
-![alt text](image-1.png)
-2. Employee dashboard and ticket creation.
-![alt text](image-2.png)
-![alt text](image-3.png)
-3. Ticket details and comments.
-![alt text](image-4.png)
-4. Support Staff assigned tickets and status updates.
-![alt text](image-5.png)
-5. Admin ticket management and priority verification.
-![alt text](image-6.png)
-6. Employee dashboard showing the approved SLA deadline.
-![alt text](image-7.png)
+
+### Application Screenshots
+
+![Screenshot 1](docs/screenshots/image.png)
+
+![Screenshot 2](docs/screenshots/image-1.png)
+
+![Screenshot 3](docs/screenshots/image-2.png)
+
+![Screenshot 4](docs/screenshots/image-3.png)
+
+![Screenshot 5](docs/screenshots/image-4.png)
+
+![Screenshot 6](docs/screenshots/image-5.png)
+
+![Screenshot 7](docs/screenshots/image-6.png)
+
+![Screenshot 8](docs/screenshots/image-7.png)
+
+### Demo Video
+
+Demo video link will be added later.
 
 
 Demo video: Add your demonstration link here.
