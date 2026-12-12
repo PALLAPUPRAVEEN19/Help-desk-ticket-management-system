@@ -255,35 +255,38 @@ AI tools were used as development assistants to improve productivity, inspect th
 
 ### Code0 Development Activities
 
-Document the following activities based on the actual Code0 sessions used during development.
+Code0 was used to assist with incremental frontend development and code review. The following tasks were completed with Code0 assistance and recorded in the project's `.code0/tasks/` directory.
 
-1. **Backend Authentication and RBAC**
-   - Used Code0 to assist with implementing and reviewing authentication and role-based access.
-   - Independently verified login behavior, protected routes, and authorization tests.
+#### Task 1: React + Vite Ticket Management UI
 
-2. **Ticket Management APIs**
-   - Used Code0 to assist with ticket creation, retrieval, assignment, status updates, and comments.
-   - Verified API behavior and ticket access restrictions through tests.
+**Objective:** Build the frontend ticket-management workflows and organize the application into reusable components and services.
 
-3. **Frontend Ticket Workflow**
-   - Used Code0 to assist with React ticket creation, ticket listing, and ticket details UI.
-   - Independently checked frontend behavior and production build.
+**Code0 assistance:**
+- Implemented routed ticket list, creation, and detail workflows.
+- Organized frontend components, pages, services, and utilities.
+- Added navigation and an Axios ticket API client.
+- Integrated the UI with the specified API endpoints and ticket enums.
 
-4. **SLA Management**
-   - Used AI assistance to develop SLA deadline calculation, priority-based durations, and overdue detection.
-   - Verified backend tests, frontend lint, and production build.
+**Independent verification:** The implemented frontend workflows were reviewed and tested locally.
 
-5. **Admin Priority Verification**
-   - Used AI assistance to implement requested priority review and Admin approval before activating SLA.
-   - Independently reviewed authorization rules and tests for unauthorized priority verification.
+#### Task 2: Frontend Review and Bug Fixes
 
-AI-generated changes were reviewed and tested rather than accepted without verification.
+**Objective:** Review existing UI and workflows for bugs, duplicated code, missing error handling, and responsiveness issues.
 
-## Known Limitations
+**Code0 assistance:**
+- Reviewed frontend components and ticket workflows.
+- Improved API error handling.
+- Addressed responsive layout issues using plain CSS.
+- Reviewed component responsibilities and code organization.
 
-- Live database integration and full browser-based end-to-end workflows require additional manual verification.
-- Automatic SLA escalation and notifications are not currently implemented.
-- SLA durations are currently fixed configuration values.
+**Independent verification:** Frontend ESLint and production build were run locally. Manual application workflows were also checked.
+
+#### AI-Assisted Development and Verification
+
+Code0 was used for the documented frontend development and review tasks. Google Antigravity was also used for additional AI-assisted development, including SLA tracking and Admin priority verification.
+
+AI-generated changes were reviewed and tested rather than accepted without verification. Tools and contributions are described separately to maintain transparency.
+
 
 ## Future Improvements
 
